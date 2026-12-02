@@ -1,0 +1,40 @@
+name: WorkBuddy 云端签到
+
+on:
+  schedule:
+    # UTC 00:17、04:17……；避开整点繁忙时段。
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: status 只读检查；auto 签到并领取奖励
+        type: choice
+        options: [status, auto]
+        default: status
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workbuddy-cloud
+  cancel-in-progress: false
+
+jobs:
+  workbuddy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: 签到和领取
+        env:
+          WORKBUDDY_MODE: ${{ inputs.mode || 'auto' }}
+          WORKBUDDY_ACCESS_TOKEN: ${{ secrets.WORKBUDDY_ACCESS_TOKEN }}
+          WORKBUDDY_UID: ${{ secrets.WORKBUDDY_UID }}
+          WORKBUDDY_ENTERPRISE_ID: ${{ secrets.WORKBUDDY_ENTERPRISE_ID }}
+          WORKBUDDY_SERVERCHAN_SENDKEY: ${{ secrets.WORKBUDDY_SERVERCHAN_SENDKEY }}
+          WORKBUDDY_EDITION: ${{ vars.WORKBUDDY_EDITION }}
+          WORKBUDDY_DOMAIN: ${{ vars.WORKBUDDY_DOMAIN }}
+        run: python3 cloud_signin.py "$WORKBUDDY_MODE"
