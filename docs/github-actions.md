@@ -2,9 +2,9 @@
 
 此模式在 GitHub 的 Linux 运行环境中调用原有 `signin.py` 的签到和成长中心逻辑，运行时不需要你的 Mac 在线。每次执行都先查签到状态，再按原项目逻辑处理奖励、Buddy 和补登；既有 Windows、macOS、本地多账号及 Qoder CN 功能不变。云端工作流当前只运行一组 WorkBuddy 账号，不包含 Qoder CN。
 
-**前提和限制：**你必须能够合法取得当前账号可用的**明文 access token** 和对应的 `uid`。如果凭据文件中的 `accessToken` 是 `$wbEncrypted` 对象，它不能直接放进 Secrets 后在 Linux 上使用。当前仓库的解密依赖写入凭据的客户端及其本机运行时；请勿上传加密文件、客户端密钥或 refresh token。没有可用的明文令牌时，无法完成云端部署。本方案不绕过登录、二次验证或其他平台安全机制。
+**前提和限制：**你必须能够取得当前账号可用的**明文 access token** 和对应的 `uid`。如果凭据文件中的 `accessToken` 是 `$wbEncrypted` 对象，它不能直接放进 Secrets 后在 Linux 上使用。原项目可以在本机借助写入凭据的 WorkBuddy 客户端运行时读取它；下文提供一次性复制工具。请勿上传完整加密文件、客户端密钥或 refresh token。工具使用已有登录态，不尝试跳过登录、验证码或二次验证；将访问令牌放到 GitHub 会把账号访问权限扩展到云端工作流。
 
-客户端会更新其自己的登录态，但 GitHub Secrets 中的快照不会随之改变，令牌过期、被撤销或账号安全策略要求重新验证时，云端任务会失败，需要重新取得授权并更新 Secret。项目没有经过验证的签到接口自动续期协议。WorkBuddy [开放平台 OAuth 刷新接口](https://open.workbuddy.cn/docs/openapi)用于开放平台 API，需要注册应用；其文档没有说明该令牌可用于本项目的签到及成长中心接口，所以这里不会把两者混用。不要提供 refresh token、密码或验证码。
+客户端会更新其自己的登录态，但 GitHub Secrets 中的快照不会随之改变，令牌过期、被撤销或账号安全策略要求重新验证时，云端任务会失败，需要重新取得授权并更新 Secret。客户端包含私有续期流程，但本项目尚未验证云端使用时的令牌轮换与安全持久化，不会自动调用它；与客户端共用刷新令牌还可能影响现有登录态。WorkBuddy [开放平台 OAuth 刷新接口](https://open.workbuddy.cn/docs/openapi)用于开放平台 API，需要注册应用；其文档没有说明该令牌可用于本项目的签到及成长中心接口，所以这里不会把两者混用。不要提供 refresh token、密码或验证码。
 
 ## 一、合并代码并启用 Actions
 
@@ -33,6 +33,20 @@ GitHub 可能延迟或丢弃繁忙时段的定时运行；公开仓库连续 60 
 | `WORKBUDDY_DOMAIN` | 仅当原会话的 `auth.domain` 存在时填写。国内版支持 `www.workbuddy.cn` 或 `copilot.tencent.com`；AI 版支持 `www.workbuddy.ai` |
 
 如果你的本地客户端会话是明文格式，`accessToken` 在其 `auth` 中，`uid` 和可选的 `enterpriseId` 在其 `account` 中。macOS 默认文件路径是 `~/Library/Application Support/CodeBuddyExtension/Data/Public/auth/workbuddy-desktop.info`；其他位置和版本见项目主 README。可先运行 `python3 signin.py doctor` 查看 `credential_format`：`plaintext` 是明文格式，`sym-v1` 是需要本机运行时的加密格式。`doctor` 不验证服务端认证，也不显示 token。
+
+### macOS 一次性复制到 Secrets
+
+在已登录 WorkBuddy 的 Mac 上，可使用仓库里的辅助工具，一次只复制一个值：
+
+```bash
+cd /path/to/workbuddy-auto-signin
+python3 copy_cloud_secret.py token  # 粘贴到 WORKBUDDY_ACCESS_TOKEN
+python3 copy_cloud_secret.py clear  # 粘贴后清空当前剪贴板
+python3 copy_cloud_secret.py uid    # 粘贴到 WORKBUDDY_UID
+python3 copy_cloud_secret.py clear
+```
+
+每次运行 `token` 或 `uid` 后，先在 GitHub 创建对应 Secret 并粘贴，再运行 `clear`。工具不联网、不在终端显示凭据、不写明文文件；它复用原项目的客户端运行时在本机内存中处理加密会话。这是非官方客户端内部接口，并不是 WorkBuddy 官方支持的凭据导出功能，后续客户端版本可能不兼容。**访问令牌会暂时进入系统剪贴板**，其他有权限的应用或剪贴板历史工具可能读取或保存它；如无法接受，请不要使用此方式。清空当前剪贴板不能保证清除第三方历史记录。
 
 在自己的可信设备上配置这些值；**不要把完整会话文件、token、验证码或 refresh token 粘贴到聊天、Issue、PR、命令行参数或仓库文件中**。访问令牌相当于账号的登录凭据；任何能修改工作流并访问该 Secret 的人都可能读取它。仅向可信人员授予仓库写权限；怀疑泄露时立即在 WorkBuddy 撤销会话或重新登录，并更新 Secrets。GitHub 的[Secrets 配置说明](https://docs.github.com/en/actions/security-guides/using-secrets-in-github-actions)介绍了访问限制。
 

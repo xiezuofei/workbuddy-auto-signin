@@ -34,6 +34,7 @@ class CloudSigninTests(unittest.TestCase):
             code, out = cloud_signin.run("status", credentials())
         self.assertEqual(code, 0)
         self.assertEqual(out["result"], "STATUS_OK")
+        self.assertEqual(out["http"], 200)
         self.assertNotIn("private", json.dumps(out))
         self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0][0], "https://copilot.tencent.com/v2/billing/meter/checkin-activity-status")

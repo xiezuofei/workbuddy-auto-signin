@@ -123,10 +123,11 @@ def run(mode, environ):
     headers = signin.build_headers(session)
     with cloud_transport(endpoint):
         if mode == "status":
-            code, out, _, _ = signin._dispatch("status", headers, endpoint)
+            code, out, _, steps = signin._dispatch("status", headers, endpoint)
+            status = steps[-1] if steps else out
             # 状态 API 原始响应可能含账号数据，只输出状态码。
-            result = "STATUS_OK" if code == 0 else out.get("result", "STATUS_FAILED")
-            return code, {"result": result, "http": out.get("http"),
+            result = "STATUS_OK" if code == 0 else status.get("result", "STATUS_FAILED")
+            return code, {"result": result, "http": status.get("http"),
                           "needs_attention": code != 0,
                           "report": "只读认证检查通过" if code == 0 else "只读认证检查失败，请检查 HTTP 状态和凭据"}
         code, out, _ = signin.run_daily(headers, endpoint)
